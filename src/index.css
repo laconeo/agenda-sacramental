@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --color-lds-teal: #006184;
+  --color-lds-teal-dark: #004A66;
+  --color-lds-teal-soft: #EDF5F8;
+  --color-lds-gold: #8E6E30;
+  --color-lds-canvas: #F5F6F7;
+  --color-lds-ink: #1B2126;
+  --color-lds-muted: #5C6670;
+  --color-lds-border: #E2E5E9;
+  --color-lds-forest: #1F6E51;
+  --color-lds-crimson: #9B3A3A;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-lds-ink);
+    background-color: var(--color-lds-canvas);
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  input, select, textarea {
+    font-size: 16px;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-sheet {
+  animation: sheetSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet {
+    animation: none;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CFD5DC;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A9B3BE;
+}

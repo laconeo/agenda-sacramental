@@ -1,0 +1,6 @@
+{
+  "name": "Agenda Sacramental SUD",
+  "description": "Aplicación móvil y web para gestionar agendas sacramentales, discursos, asignaciones de la Santa Cena, asuntos de la rama, bases de datos con importación Excel y recordatorios formales por WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
