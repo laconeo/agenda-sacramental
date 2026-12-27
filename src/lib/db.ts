@@ -263,43 +263,56 @@ export async function signInDb(
   password: string
 ): Promise<{ user?: UserAccount; error?: string; status?: UserStatus; unitId?: string }> {
   if (!supabase) return { error: 'Supabase no configurado.' };
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim().toLowerCase(),
-    password,
-  });
-  if (error || !data.user) {
-    const msg = error?.message?.toLowerCase() || '';
-    if (msg.includes('email not confirmed')) {
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error || !data.user) {
+      const msg = error?.message?.toLowerCase() || '';
+      if (msg.includes('email not confirmed')) {
+        return {
+          error:
+            'Tu correo electrónico aún no ha sido confirmado. Revisa tu bandeja de entrada (o spam) y haz clic en el enlace de confirmación.',
+        };
+      }
+      if (msg.includes('invalid login credentials')) {
+        return { error: 'Correo o contraseña incorrectos.' };
+      }
+      return { error: error?.message || 'Correo o contraseña incorrectos.' };
+    }
+
+    const profilePromise = supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.user.id)
+      .single();
+
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Tiempo de espera agotado al cargar tu perfil.')), 10000)
+    );
+
+    const { data: profile, error: pErr } = await Promise.race([profilePromise, timeoutPromise]);
+
+    if (pErr || !profile) {
+      await supabase.auth.signOut();
       return {
-        error:
-          'Tu correo electrónico aún no ha sido confirmado. Revisa tu bandeja de entrada (o spam) y haz clic en el enlace de confirmación.',
+        error: 'Tu cuenta aún no tiene perfil en Agenda Sacramental. Regístrate primero eligiendo tu unidad.',
       };
     }
-    if (msg.includes('invalid login credentials')) {
-      return { error: 'Correo o contraseña incorrectos.' };
-    }
-    return { error: error?.message || 'Correo o contraseña incorrectos.' };
-  }
-  const { data: profile, error: pErr } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', data.user.id)
-    .single();
 
-  if (pErr || !profile) {
-    await supabase.auth.signOut();
+    const mapped = mapProfile(profile);
+    if (mapped.status !== 'aprobado') {
+      await supabase.auth.signOut();
+      return { status: mapped.status, unitId: mapped.unitId };
+    }
+
+    return { user: mapped };
+  } catch (err) {
     return {
-      error: 'Tu cuenta aún no tiene perfil en Agenda Sacramental. Regístrate primero eligiendo tu unidad.',
+      error: err instanceof Error ? err.message : 'Error inesperado al iniciar sesión.',
     };
   }
-
-  const mapped = mapProfile(profile);
-  if (mapped.status !== 'aprobado') {
-    await supabase.auth.signOut();
-    return { status: mapped.status, unitId: mapped.unitId };
-  }
-
-  return { user: mapped };
 }
 
 function getAuthRedirectUrl(): string {

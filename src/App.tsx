@@ -134,6 +134,19 @@ export default function App() {
           if (event === 'PASSWORD_RECOVERY') {
             setRecoveryMode(true);
             setCurrentUserId(null);
+          } else if (event === 'SIGNED_IN') {
+            setTimeout(async () => {
+              if (cancelled) return;
+              const activeUser = await getActiveSessionUser();
+              if (cancelled || !activeUser) return;
+              setData((prev) => ({
+                ...prev,
+                users: prev.users.some((u) => u.id === activeUser.id)
+                  ? prev.users.map((u) => (u.id === activeUser.id ? activeUser : u))
+                  : [activeUser, ...prev.users],
+              }));
+              setCurrentUserId((prevId) => prevId || activeUser.id);
+            }, 0);
           }
         })
       : { data: { subscription: { unsubscribe: () => {} } } };

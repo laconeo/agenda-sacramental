@@ -125,18 +125,26 @@ export function AuthView({
 
     if (isSupabaseConfigured) {
       setBusy(true);
-      const res = await signInDb(email, password);
-      setBusy(false);
-      if (res.error) {
-        setFeedback({ kind: 'error', text: res.error });
-        return;
-      }
-      if (res.status && res.status !== 'aprobado') {
-        showStatusMessage(res.status, res.unitId || '');
-        return;
-      }
-      if (res.user) {
-        onLoginSuccess(res.user);
+      try {
+        const res = await signInDb(email, password);
+        if (res.error) {
+          setFeedback({ kind: 'error', text: res.error });
+          return;
+        }
+        if (res.status && res.status !== 'aprobado') {
+          showStatusMessage(res.status, res.unitId || '');
+          return;
+        }
+        if (res.user) {
+          await onLoginSuccess(res.user);
+        }
+      } catch (err) {
+        setFeedback({
+          kind: 'error',
+          text: err instanceof Error ? err.message : 'No se pudo iniciar sesión. Intenta nuevamente.',
+        });
+      } finally {
+        setBusy(false);
       }
       return;
     }
