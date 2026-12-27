@@ -3,31 +3,37 @@ import { LogIn, UserPlus, Clock, AlertCircle, CheckCircle2, Building2 } from 'lu
 import type { Unit, UserAccount, UserStatus } from '../types.ts';
 import { createId } from '../lib/dates.ts';
 import { isSupabaseConfigured } from '../lib/supabase.ts';
-import { registerDb, signInDb } from '../lib/db.ts';
+import { registerDb, sendPasswordResetDb, signInDb, updatePasswordDb } from '../lib/db.ts';
 
 interface AuthViewProps {
   units: Unit[];
   users: UserAccount[];
   schemaError?: string;
+  recoveryMode?: boolean;
+  onRecoveryComplete?: () => void;
   onLoginSuccess: (user: UserAccount) => void;
   onRegisterUser: (user: UserAccount) => void;
 }
 
-type AuthMode = 'login' | 'register';
+type AuthMode = 'login' | 'register' | 'forgot' | 'update-password';
 
 export function AuthView({
   units,
   users,
   schemaError,
+  recoveryMode,
+  onRecoveryComplete,
   onLoginSuccess,
   onRegisterUser,
 }: AuthViewProps) {
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(recoveryMode ? 'update-password' : 'login');
   const [busy, setBusy] = useState(false);
 
   // Login state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   // Register state
   const [fullName, setFullName] = useState('');
@@ -41,6 +47,57 @@ export function AuthView({
 
   const unitById = Object.fromEntries(units.map((u) => [u.id, u]));
   const selectedUnitId = unitId || units[0]?.id || '';
+
+  React.useEffect(() => {
+    if (recoveryMode) {
+      setMode('update-password');
+      setFeedback(null);
+    }
+  }, [recoveryMode]);
+
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    setBusy(true);
+    const res = await sendPasswordResetDb(email);
+    setBusy(false);
+    if (res.error) {
+      setFeedback({ kind: 'error', text: res.error });
+      return;
+    }
+    setFeedback({
+      kind: 'success',
+      text: 'Te enviamos un correo con el enlace para restablecer tu contraseña. Revisa tu bandeja de entrada o spam.',
+    });
+  }
+
+  async function handleUpdatePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    if (newPassword.length < 6) {
+      setFeedback({ kind: 'error', text: 'La contraseña debe tener al menos 6 caracteres.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setFeedback({ kind: 'error', text: 'Las contraseñas no coinciden.' });
+      return;
+    }
+    setBusy(true);
+    const res = await updatePasswordDb(newPassword);
+    setBusy(false);
+    if (res.error) {
+      setFeedback({ kind: 'error', text: res.error });
+      return;
+    }
+    setNewPassword('');
+    setConfirmPassword('');
+    onRecoveryComplete?.();
+    setMode('login');
+    setFeedback({
+      kind: 'success',
+      text: 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.',
+    });
+  }
 
   function switchMode(next: AuthMode) {
     setMode(next);
@@ -297,6 +354,18 @@ export function AuthView({
               {busy ? 'Ingresando…' : 'Ingresar'}
             </button>
 
+            {isSupabaseConfigured && (
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className="text-xs font-medium text-[#006184] hover:underline cursor-pointer"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+            )}
+
             {!isSupabaseConfigured && (
               <div className="pt-3 border-t border-[#ECEFF2] text-center">
                 <p className="text-xs text-[#5C6670]">
@@ -311,6 +380,83 @@ export function AuthView({
                 </button>
               </div>
             )}
+          </form>
+        ) : mode === 'forgot' ? (
+          <form onSubmit={handleForgotPassword} className="space-y-3.5">
+            <p className="text-xs text-[#5C6670]">
+              Ingresa tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-[#5C6670] mb-1">
+                Correo electrónico
+              </label>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="tu@correo.com"
+                className="w-full min-h-[44px] px-3 bg-white border border-[#D4D9DF] rounded-lg focus:outline-2 focus:outline-[#006184]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full min-h-[46px] mt-1 bg-[#006184] hover:bg-[#004A66] active:bg-[#004A66] disabled:opacity-60 text-white font-semibold rounded-xl transition-colors cursor-pointer"
+            >
+              {busy ? 'Enviando enlace…' : 'Enviar enlace de recuperación'}
+            </button>
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="text-xs font-medium text-[#006184] hover:underline cursor-pointer"
+              >
+                Volver a iniciar sesión
+              </button>
+            </div>
+          </form>
+        ) : mode === 'update-password' ? (
+          <form onSubmit={handleUpdatePassword} className="space-y-3.5">
+            <p className="text-xs text-[#5C6670]">
+              Ingresa tu nueva contraseña para completar la recuperación de tu cuenta.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-[#5C6670] mb-1">
+                Nueva contraseña
+              </label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Mínimo 6 caracteres"
+                className="w-full min-h-[44px] px-3 bg-white border border-[#D4D9DF] rounded-lg focus:outline-2 focus:outline-[#006184]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#5C6670] mb-1">
+                Confirmar nueva contraseña
+              </label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repite tu contraseña"
+                className="w-full min-h-[44px] px-3 bg-white border border-[#D4D9DF] rounded-lg focus:outline-2 focus:outline-[#006184]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full min-h-[46px] mt-1 bg-[#006184] hover:bg-[#004A66] active:bg-[#004A66] disabled:opacity-60 text-white font-semibold rounded-xl transition-colors cursor-pointer"
+            >
+              {busy ? 'Actualizando…' : 'Guardar nueva contraseña'}
+            </button>
           </form>
         ) : (
           <form onSubmit={handleRegister} className="space-y-3.5">

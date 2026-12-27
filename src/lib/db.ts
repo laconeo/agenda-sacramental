@@ -268,7 +268,17 @@ export async function signInDb(
     password,
   });
   if (error || !data.user) {
-    return { error: 'Correo o contraseña incorrectos.' };
+    const msg = error?.message?.toLowerCase() || '';
+    if (msg.includes('email not confirmed')) {
+      return {
+        error:
+          'Tu correo electrónico aún no ha sido confirmado. Revisa tu bandeja de entrada (o spam) y haz clic en el enlace de confirmación.',
+      };
+    }
+    if (msg.includes('invalid login credentials')) {
+      return { error: 'Correo o contraseña incorrectos.' };
+    }
+    return { error: error?.message || 'Correo o contraseña incorrectos.' };
   }
   const { data: profile, error: pErr } = await supabase
     .from('profiles')
@@ -373,6 +383,22 @@ export async function registerDb(input: {
 export async function signOutDb(): Promise<void> {
   if (!supabase) return;
   await supabase.auth.signOut();
+}
+
+export async function sendPasswordResetDb(email: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Supabase no configurado.' };
+  const normEmail = email.trim().toLowerCase();
+  if (!normEmail) return { error: 'Ingresa un correo electrónico válido.' };
+  const { error } = await supabase.auth.resetPasswordForEmail(normEmail, {
+    redirectTo: window.location.origin,
+  });
+  return error ? { error: error.message } : {};
+}
+
+export async function updatePasswordDb(newPassword: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Supabase no configurado.' };
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  return error ? { error: error.message } : {};
 }
 
 export async function fetchProfilesDb(): Promise<UserAccount[]> {

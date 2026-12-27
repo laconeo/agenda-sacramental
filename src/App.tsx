@@ -29,7 +29,7 @@ import { ReportView } from './components/ReportView.tsx';
 import { WhatsAppModal } from './components/WhatsAppModal.tsx';
 import { AuthView } from './components/AuthView.tsx';
 import { AdminView } from './components/AdminView.tsx';
-import { isSupabaseConfigured } from './lib/supabase.ts';
+import { isSupabaseConfigured, supabase } from './lib/supabase.ts';
 import {
   deleteAgendaDb,
   deleteBusinessDb,
@@ -122,13 +122,26 @@ export default function App() {
     setSelectedAgendaId(upcoming?.id || sorted[0]?.id || '');
   }
 
+  const [recoveryMode, setRecoveryMode] = useState(
+    () => typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
+  );
+
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
+    const { data: authSub } = supabase
+      ? supabase.auth.onAuthStateChange((event) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            setRecoveryMode(true);
+            setCurrentUserId(null);
+          }
+        })
+      : { data: { subscription: { unsubscribe: () => {} } } };
+
     (async () => {
       const [{ units, error }, activeUser] = await Promise.all([
         fetchUnits(),
-        getActiveSessionUser(),
+        recoveryMode ? Promise.resolve(null) : getActiveSessionUser(),
       ]);
       if (cancelled) return;
       if (error) {
@@ -151,6 +164,7 @@ export default function App() {
     })();
     return () => {
       cancelled = true;
+      authSub.subscription.unsubscribe();
     };
   }, []);
 
@@ -475,12 +489,19 @@ export default function App() {
     );
   }
 
-  if (!currentUser) {
+  if (!currentUser || recoveryMode) {
     return (
       <AuthView
         units={data.units}
         users={data.users}
         schemaError={schemaError}
+        recoveryMode={recoveryMode}
+        onRecoveryComplete={() => {
+          setRecoveryMode(false);
+          if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }}
         onLoginSuccess={handleLoginSuccess}
         onRegisterUser={handleRegisterUser}
       />
