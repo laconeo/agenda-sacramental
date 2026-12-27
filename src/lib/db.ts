@@ -302,6 +302,12 @@ export async function signInDb(
   return { user: mapped };
 }
 
+function getAuthRedirectUrl(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.startsWith('/') ? base : `/${base}`;
+  return `${window.location.origin}${normalizedBase}`;
+}
+
 export async function registerDb(input: {
   fullName: string;
   email: string;
@@ -316,6 +322,7 @@ export async function registerDb(input: {
     email: normEmail,
     password: input.password,
     options: {
+      emailRedirectTo: getAuthRedirectUrl(),
       data: {
         full_name: input.fullName.trim(),
         unit_id: input.unitId,
@@ -390,7 +397,7 @@ export async function sendPasswordResetDb(email: string): Promise<{ error?: stri
   const normEmail = email.trim().toLowerCase();
   if (!normEmail) return { error: 'Ingresa un correo electrónico válido.' };
   const { error } = await supabase.auth.resetPasswordForEmail(normEmail, {
-    redirectTo: window.location.origin,
+    redirectTo: getAuthRedirectUrl(),
   });
   return error ? { error: error.message } : {};
 }
