@@ -13,6 +13,7 @@ import {
   Music,
   ChevronRight,
   Trash,
+  Printer,
 } from 'lucide-react';
 import type {
   BranchBusinessItem,
@@ -43,6 +44,7 @@ import {
   generateSpeakerReminderMessage,
 } from '../lib/whatsapp.ts';
 import { SearchableSelect } from './SearchableSelect.tsx';
+import { PrintablePulpitAgenda } from './PrintablePulpitAgenda.tsx';
 
 const CHAPEL_IMAGE_URL = '/src/assets/images/chapel_sunlit_interior_1798058840766.jpg';
 
@@ -350,7 +352,15 @@ export function AgendaView({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-[#1B2126] bg-white/95 hover:bg-white rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Imprimir / PDF
+                </button>
                 <button
                   type="button"
                   onClick={handleCopySummary}
@@ -1292,6 +1302,12 @@ export function AgendaView({
           </form>
         </div>
       )}
+      <PrintablePulpitAgenda
+        agenda={agenda}
+        hymns={hymns}
+        business={business}
+        settings={settings}
+      />
     </div>
   );
 }

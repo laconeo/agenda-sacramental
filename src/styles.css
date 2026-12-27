@@ -5,8 +5,8 @@
   --gold: #b79a5b;
   --bg: #f5f3ee;
   --card: #ffffff;
-  --text: #2d2d2d;
-  --muted: #6d6d6d;
+  --text: #222222;
+  --muted: #555555;
   --line: #dedad0;
   --ok: #2e7d4f;
   --warn: #b26a00;
@@ -25,7 +25,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: 'Open Sans', system-ui, sans-serif;
-  font-size: 16px;
+  font-size: 18px;
+  line-height: 1.5;
 }
 
 h1,
@@ -60,7 +61,7 @@ h2.section {
 }
 
 .small {
-  font-size: .82rem;
+  font-size: .88rem;
 }
 
 .center {
@@ -95,10 +96,10 @@ h2.section {
 }
 
 .brand-sub {
-  font-size: .72rem;
+  font-size: .8rem;
   letter-spacing: .08em;
   text-transform: uppercase;
-  opacity: .85;
+  opacity: .9;
 }
 
 .brand-title {
@@ -128,7 +129,7 @@ h2.section {
 .bottomnav a {
   text-align: center;
   padding: 14px 2px;
-  font-size: .78rem;
+  font-size: .84rem;
   font-weight: 600;
   color: var(--muted);
   text-decoration: none;
@@ -665,4 +666,33 @@ button {
 
 .moroni-fill {
   animation: moroniFill 2.2s ease-in-out infinite;
+}
+
+@page {
+  size: letter;
+  margin: 1.5cm 1.8cm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header,
+  nav,
+  aside,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Mantener visible el header interno del componente imprimible */
+  .print\:block header {
+    display: block !important;
+  }
 }
